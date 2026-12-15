@@ -34,7 +34,7 @@ def encode_response(sender: int, receiver: int, ephemeral: list[int], mac1: list
     out = _header(RESPONSE, sender); _put(out, _u32(receiver)); _put(out, ephemeral); _put(out, [0] * 16); _put(out, mac1); _put(out, mac2); return out
 
 def encode_transport(receiver: int, counter: int, ciphertext: list[int]) -> list[int]:
-    if counter < 0 or counter >= (1 << 64): raise ValueError("wireguard: counter out of range")
+    if counter < 0: raise ValueError("wireguard: counter out of range")
     if len(ciphertext) < 16: raise ValueError("wireguard: ciphertext must include an authentication tag")
     out = _header(TRANSPORT, receiver)
     for i in range(8): out.append((counter >> (8 * i)) & 255)
