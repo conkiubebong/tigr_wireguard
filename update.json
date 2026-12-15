@@ -4,11 +4,27 @@
   "summary": "Strict sans-IO WireGuard message framing for initiation, response and transport packets.",
   "domain": "networking/security",
   "use_when": "Validate and assemble WireGuard wire messages around a caller-owned cryptographic session.",
-  "keywords": ["wireguard", "vpn", "noise", "packet", "udp", "codec"],
-  "latest": "",
-  "versions": {},
+  "keywords": [
+    "wireguard",
+    "vpn",
+    "noise",
+    "packet",
+    "udp",
+    "codec"
+  ],
+  "latest": "v0.1.0",
+  "versions": {
+    "v0.1.0": {
+      "url": "https://github.com/conkiubebong/tigr_wireguard/releases/download/v0.1.0/tigr_wireguard-v0.1.0.zip",
+      "sha256": "dc16bfea2250d64fcacacb5edb5b8f5fc9ba4385b781b718b19d83f4047b2260",
+      "date": "2026-12-16",
+      "dependencies": {}
+    }
+  },
   "imports": [
     "wireguard"
   ],
-  "verified_targets": []
+  "verified_targets": [
+    "windows-x64"
+  ]
 }
