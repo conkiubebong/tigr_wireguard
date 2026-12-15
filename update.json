@@ -1,0 +1,14 @@
+{
+  "name": "tigr_wireguard",
+  "description": "WireGuard packet codec and Noise IKpsk2 handshake primitives.",
+  "summary": "",
+  "domain": "",
+  "use_when": "",
+  "keywords": [],
+  "latest": "",
+  "versions": {},
+  "imports": [
+    "wireguard"
+  ],
+  "verified_targets": []
+}
