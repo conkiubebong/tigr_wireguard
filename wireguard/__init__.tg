@@ -5,6 +5,170 @@ RESPONSE = 2
 COOKIE_REPLY = 3
 TRANSPORT = 4
 
+from aead import new_aead
+from x25519 import x25519_public_key, x25519_shared
+
+def _join(a: list[int], b: list[int]) -> list[int]:
+    out: list[int] = []
+    for x in a: out.append(x)
+    for y in b: out.append(y)
+    return out
+
+_MASK32: int = 0xffffffff
+_IV: list[int] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+_SIGMA: list[list[int]] = [
+ [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], [14,10,4,8,9,15,13,6,1,12,0,2,11,7,5,3],
+ [11,8,12,0,5,2,15,13,10,14,3,6,7,1,9,4], [7,9,3,1,13,12,11,14,2,6,5,10,4,0,15,8],
+ [9,0,5,7,2,4,10,15,14,1,11,12,6,8,3,13], [2,12,6,10,0,11,8,3,4,13,7,5,15,14,1,9],
+ [12,5,1,15,14,13,4,10,0,7,6,3,9,2,8,11], [13,11,7,14,12,1,3,9,5,0,15,4,8,6,2,10],
+ [6,15,14,9,11,3,0,8,12,2,13,7,1,4,10,5], [10,2,8,4,7,6,1,5,15,11,9,14,3,12,13,0]
+]
+
+def _rotr32(x: int, n: int) -> int:
+    return ((x >> n) | ((x << (32 - n)) & _MASK32)) & _MASK32
+
+def _word32(b: list[int], p: int) -> int:
+    return b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24)
+
+def _g(v: list[int], a: int, b: int, c: int, d: int, x: int, y: int) -> None:
+    v[a] = (v[a] + v[b] + x) & _MASK32; v[d] = _rotr32(v[d] ^ v[a], 16)
+    v[c] = (v[c] + v[d]) & _MASK32; v[b] = _rotr32(v[b] ^ v[c], 12)
+    v[a] = (v[a] + v[b] + y) & _MASK32; v[d] = _rotr32(v[d] ^ v[a], 8)
+    v[c] = (v[c] + v[d]) & _MASK32; v[b] = _rotr32(v[b] ^ v[c], 7)
+
+def _blake2s(data: list[int], key: list[int] = []) -> list[int]:
+    if len(key) > 32: raise ValueError("wireguard: blake2s key too long")
+    inp: list[int] = []
+    if len(key) > 0:
+        _put(inp, key); _put(inp, [0] * (64 - len(key)))
+    _put(inp, data)
+    logical_len = len(inp)
+    if logical_len == 0: inp = [0] * 64
+    h = [x for x in _IV]; h[0] = h[0] ^ (0x01010000 ^ (len(key) << 8) ^ 32)
+    total = 0; pos = 0
+    while pos < len(inp):
+        take = 64
+        if pos + take > len(inp): take = len(inp) - pos
+        block = inp[pos:pos + take]
+        while len(block) < 64: block.append(0)
+        if logical_len > 0: total = total + take
+        v = [x for x in h] + [x for x in _IV]
+        v[12] = v[12] ^ (total & _MASK32); v[13] = v[13] ^ ((total >> 32) & _MASK32)
+        if pos + take >= len(inp): v[14] = v[14] ^ _MASK32
+        m = [_word32(block, i * 4) for i in range(16)]
+        for r in range(10):
+            s = _SIGMA[r]
+            _g(v,0,4,8,12,m[s[0]],m[s[1]]); _g(v,1,5,9,13,m[s[2]],m[s[3]])
+            _g(v,2,6,10,14,m[s[4]],m[s[5]]); _g(v,3,7,11,15,m[s[6]],m[s[7]])
+            _g(v,0,5,10,15,m[s[8]],m[s[9]]); _g(v,1,6,11,12,m[s[10]],m[s[11]])
+            _g(v,2,7,8,13,m[s[12]],m[s[13]]); _g(v,3,4,9,14,m[s[14]],m[s[15]])
+        for i in range(8): h[i] = h[i] ^ v[i] ^ v[i + 8]
+        pos = pos + take
+    out: list[int] = []
+    for x in h:
+        out.extend([x & 255, (x >> 8) & 255, (x >> 16) & 255, (x >> 24) & 255])
+    return out
+
+def blake2s(data: list[int]) -> list[int]:
+    return _blake2s(data)
+
+def _kdf2(chaining_key: list[int], input_key_material: list[int]) -> tuple[list[int], list[int]]:
+    temp = _blake2s(input_key_material, chaining_key)
+    first = _blake2s([1], temp)
+    second = _blake2s(_join(first, [2]), temp)
+    return first, second
+
+def _kdf3(chaining_key: list[int], input_key_material: list[int]) -> tuple[list[int], list[int], list[int]]:
+    temp = _blake2s(input_key_material, chaining_key)
+    first = _blake2s([1], temp)
+    second = _blake2s(_join(first, [2]), temp)
+    third = _blake2s(_join(second, [3]), temp)
+    return first, second, third
+
+def _nonce0() -> list[int]:
+    return [0] * 12
+
+def _seal(key: list[int], plaintext: list[int], aad: list[int]) -> list[int]:
+    return new_aead("chacha20-poly1305", key).seal(_nonce0(), plaintext, aad)
+
+def _open(key: list[int], ciphertext: list[int], aad: list[int]) -> list[int]:
+    return new_aead("chacha20-poly1305", key).open(_nonce0(), ciphertext, aad)
+
+def _initial_transcript(peer_static: list[int]) -> tuple[list[int], list[int]]:
+    _check_key(peer_static)
+    protocol = [ord(ch) for ch in "Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s"]
+    h = _blake2s(protocol); ck = [x for x in h]
+    h = _blake2s(_join(h, [ord(ch) for ch in "WireGuard v1 zx2c4"]))
+    h = _blake2s(_join(h, peer_static))
+    return h, ck
+
+class WireGuardInitiation:
+    ephemeral: list[int]
+    encrypted_static: list[int]
+    encrypted_timestamp: list[int]
+    handshake_hash: list[int]
+    chaining_key: list[int]
+    def __init__(self, ephemeral: list[int], encrypted_static: list[int], encrypted_timestamp: list[int], handshake_hash: list[int], chaining_key: list[int]) -> None:
+        self.ephemeral = ephemeral; self.encrypted_static = encrypted_static; self.encrypted_timestamp = encrypted_timestamp
+        self.handshake_hash = handshake_hash; self.chaining_key = chaining_key
+
+class WireGuardResponse:
+    ephemeral: list[int]
+    encrypted_empty: list[int]
+    handshake_hash: list[int]
+    chaining_key: list[int]
+    def __init__(self, ephemeral: list[int], encrypted_empty: list[int], handshake_hash: list[int], chaining_key: list[int]) -> None:
+        self.ephemeral = ephemeral; self.encrypted_empty = encrypted_empty; self.handshake_hash = handshake_hash; self.chaining_key = chaining_key
+
+class WireGuardInitiator:
+    """Two-message Noise IKpsk2 core; transport and replay policy stay external."""
+    static_private: list[int]
+    peer_static: list[int]
+    ephemeral_private: list[int]
+    psk: list[int]
+    def __init__(self, static_private: list[int], peer_static: list[int], ephemeral_private: list[int], psk: list[int]) -> None:
+        _check_key(static_private); _check_key(peer_static); _check_key(ephemeral_private); _check_key(psk)
+        self.static_private = static_private; self.peer_static = peer_static; self.ephemeral_private = ephemeral_private; self.psk = psk
+
+    def start(self, timestamp: list[int]) -> WireGuardInitiation:
+        if len(timestamp) != 12: raise ValueError("wireguard: timestamp must be 12 bytes")
+        h, ck = _initial_transcript(self.peer_static); e = x25519_public_key(self.ephemeral_private)
+        h = _blake2s(_join(h, e)); ck, key = _kdf2(ck, e)
+        ck, key = _kdf2(ck, x25519_shared(self.ephemeral_private, self.peer_static))
+        static_pub = x25519_public_key(self.static_private); encrypted_static = _seal(key, static_pub, h); h = _blake2s(_join(h, encrypted_static))
+        ck, key = _kdf2(ck, x25519_shared(self.static_private, self.peer_static))
+        encrypted_timestamp = _seal(key, timestamp, h); h = _blake2s(_join(h, encrypted_timestamp))
+        return WireGuardInitiation(e, encrypted_static, encrypted_timestamp, h, ck)
+
+    def finish(self, initiation: WireGuardInitiation, response: WireGuardResponse) -> tuple[list[int], list[int]]:
+        h = initiation.handshake_hash; ck = initiation.chaining_key
+        h = _blake2s(_join(h, response.ephemeral)); ck, key = _kdf2(ck, response.ephemeral)
+        ck, key = _kdf2(ck, x25519_shared(self.ephemeral_private, response.ephemeral))
+        ck, key = _kdf2(ck, x25519_shared(self.static_private, response.ephemeral))
+        ck, temp, key = _kdf3(ck, self.psk); h = _blake2s(_join(h, temp)); _open(key, response.encrypted_empty, h)
+        return _kdf2(ck, [])
+
+class WireGuardResponder:
+    static_private: list[int]
+    psk: list[int]
+    ephemeral_private: list[int]
+    def __init__(self, static_private: list[int], psk: list[int], ephemeral_private: list[int]) -> None:
+        _check_key(static_private); _check_key(psk); _check_key(ephemeral_private)
+        self.static_private = static_private; self.psk = psk; self.ephemeral_private = ephemeral_private
+
+    def accept(self, initiation: WireGuardInitiation) -> WireGuardResponse:
+        peer_static = x25519_public_key(self.static_private); h, ck = _initial_transcript(peer_static)
+        h = _blake2s(_join(h, initiation.ephemeral)); ck, key = _kdf2(ck, initiation.ephemeral)
+        ck, key = _kdf2(ck, x25519_shared(self.static_private, initiation.ephemeral))
+        remote_static = _open(key, initiation.encrypted_static, h); h = _blake2s(_join(h, initiation.encrypted_static))
+        ck, key = _kdf2(ck, x25519_shared(self.static_private, remote_static))
+        _open(key, initiation.encrypted_timestamp, h); h = _blake2s(_join(h, initiation.encrypted_timestamp))
+        e = x25519_public_key(self.ephemeral_private); h = _blake2s(_join(h, e)); ck, key = _kdf2(ck, e)
+        ck, key = _kdf2(ck, x25519_shared(self.ephemeral_private, initiation.ephemeral))
+        ck, key = _kdf2(ck, x25519_shared(self.ephemeral_private, remote_static))
+        ck, temp, key = _kdf3(ck, self.psk); h = _blake2s(_join(h, temp)); encrypted_empty = _seal(key, [], h); h = _blake2s(_join(h, encrypted_empty))
+        return WireGuardResponse(e, encrypted_empty, h, ck)
+
 def _u32(v: int) -> list[int]:
     return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255]
 

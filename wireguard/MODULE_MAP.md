@@ -14,10 +14,11 @@ Distribution `tigr_wireguard` exposes `import wireguard`.
 - No import edges found.
 # Module map
 
-This first release ports the strict WireGuard wire-message framing layer: common
-header validation, initiation/response encoders, and transport counter/ciphertext
-framing. It deliberately does not claim to implement the cryptographic Noise
-IKpsk2 state machine or a UDP device.
+This release ports strict WireGuard wire-message framing and the core two-message
+Noise IKpsk2 transcript: protocol hashing, BLAKE2s KDF2/KDF3, X25519 DH,
+ChaCha20-Poly1305 encrypted static/timestamp fields, PSK mixing, and split keys.
+UDP device I/O, replay windows, cookies/MAC1/MAC2 and endpoint timers remain
+caller-owned.
 
 Reference implementations consulted:
 

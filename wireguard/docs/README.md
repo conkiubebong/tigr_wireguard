@@ -6,6 +6,8 @@ from already-authenticated opaque fields. `encode_transport` and
 `decode_transport` handle the receiver index, 64-bit little-endian counter and
 ciphertext bytes.
 
-This is not a complete VPN implementation. It does not generate keys, perform
-Noise IKpsk2, calculate MACs/cookies, replay-protect counters, or open sockets.
-Callers must supply those security properties from a reviewed session layer.
+`WireGuardInitiator` and `WireGuardResponder` implement the sans-IO IKpsk2
+handshake core with caller-supplied static/ephemeral keys and PSK. The returned
+split keys are ready for a separate transport layer. This is not a complete VPN
+device: MAC1/MAC2, cookies, replay windows, endpoint timers and socket I/O remain
+outside this module and must be supplied by a reviewed session layer.

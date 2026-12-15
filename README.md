@@ -1,8 +1,9 @@
 # tigr_wireguard
 
-This release provides strict, sans-IO WireGuard message framing. It validates
-reserved header bits and lengths and leaves cryptographic state, key storage and
-UDP I/O to the caller. See [wireguard/docs/README.md](wireguard/docs/README.md).
+This release provides strict, sans-IO WireGuard message framing and a two-message
+Noise IKpsk2 handshake core with BLAKE2s, X25519 and ChaCha20-Poly1305. UDP I/O,
+replay windows and endpoint timers remain caller-owned. See
+[wireguard/docs/README.md](wireguard/docs/README.md).
 
 WireGuard packet codec and Noise IKpsk2 handshake primitives.
 

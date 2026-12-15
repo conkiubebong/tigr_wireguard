@@ -1,6 +1,23 @@
-from wireguard import decode_header, decode_transport, encode_initiation, encode_response, encode_transport, INITIATION, RESPONSE, TRANSPORT
+from wireguard import WireGuardInitiator, WireGuardResponder, _kdf2, blake2s, decode_header, decode_transport, encode_initiation, encode_response, encode_transport, INITIATION, RESPONSE, TRANSPORT
+from x25519 import x25519_public_key
 
 zero: list[int] = [0] * 32
+assert blake2s([]) == [105, 33, 122, 48, 121, 144, 128, 148, 225, 17, 33, 208, 66, 53, 74, 124, 31, 85, 182, 72, 44, 161, 165, 30, 27, 37, 13, 253, 30, 208, 238, 249]
+assert blake2s([97, 98, 99]) == [80, 140, 94, 140, 50, 124, 20, 226, 225, 167, 43, 163, 78, 235, 69, 47, 55, 69, 139, 32, 158, 214, 58, 41, 77, 153, 155, 76, 134, 103, 89, 130]
+psk: list[int] = [9] * 32
+alice = WireGuardInitiator([1] * 32, x25519_public_key([2] * 32), [3] * 32, psk)
+bob = WireGuardResponder([2] * 32, psk, [4] * 32)
+hello = alice.start([7] * 12)
+reply = bob.accept(hello)
+keys_a = alice.finish(hello, reply)
+keys_b = _kdf2(reply.chaining_key, [])
+assert keys_a[0] == keys_b[0] and keys_a[1] == keys_b[1]
+bad = False
+try:
+    alice.start([1] * 11)
+except ValueError:
+    bad = True
+assert bad
 i = encode_initiation(7, zero, [0] * 48, [0] * 28, [0] * 16, [0] * 16)
 assert len(i) == 148
 assert decode_header(i)["type"] == INITIATION
