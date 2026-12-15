@@ -1,7 +1,7 @@
 from wireguard import decode_header, decode_transport, encode_initiation, encode_response, encode_transport, INITIATION, RESPONSE, TRANSPORT
 
 zero: list[int] = [0] * 32
-i = encode_initiation(7, zero, zero, zero, zero, zero)
+i = encode_initiation(7, zero, [0] * 48, [0] * 28, [0] * 16, [0] * 16)
 assert len(i) == 148
 assert decode_header(i)["type"] == INITIATION
 r = encode_response(8, 7, zero, [0] * 16, [0] * 16)

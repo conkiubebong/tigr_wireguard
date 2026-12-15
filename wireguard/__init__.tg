@@ -22,7 +22,8 @@ def _header(kind: int, sender: int) -> list[int]:
     out = [kind, 0, 0, 0]; _put(out, _u32(sender)); return out
 
 def encode_initiation(sender: int, ephemeral: list[int], static: list[int], timestamp: list[int], mac1: list[int], mac2: list[int]) -> list[int]:
-    _check_key(ephemeral); _check_key(static); _check_key(timestamp); _check_key(mac1); _check_key(mac2)
+    _check_key(ephemeral); _check_key(mac1); _check_key(mac2)
+    if len(static) != 48 or len(timestamp) != 28: raise ValueError("wireguard: invalid encrypted initiation field")
     out = _header(INITIATION, sender); _put(out, ephemeral); _put(out, static); _put(out, timestamp); _put(out, mac1); _put(out, mac2)
     return out
 
