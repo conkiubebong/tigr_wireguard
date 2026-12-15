@@ -12,13 +12,22 @@
     "udp",
     "codec"
   ],
-  "latest": "v0.1.0",
+  "latest": "v0.1.1",
   "versions": {
     "v0.1.0": {
       "url": "https://github.com/conkiubebong/tigr_wireguard/releases/download/v0.1.0/tigr_wireguard-v0.1.0.zip",
       "sha256": "dc16bfea2250d64fcacacb5edb5b8f5fc9ba4385b781b718b19d83f4047b2260",
       "date": "2026-12-16",
       "dependencies": {}
+    },
+    "v0.1.1": {
+      "url": "https://github.com/conkiubebong/tigr_wireguard/releases/download/v0.1.1/tigr_wireguard-v0.1.1.zip",
+      "sha256": "2b45b273b52c50fdcc1f9babce3435af78ec43c7af9d68ebc329c597341d99e9",
+      "date": "2026-12-16",
+      "dependencies": {
+        "tigr_aead": "v0.2.1",
+        "tigr_x25519": "v0.2.0"
+      }
     }
   },
   "imports": [
