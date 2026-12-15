@@ -19,6 +19,16 @@ daomai install tigr_wireguard
 import wireguard
 ```
 
+## Capabilities
+
+- `blake2s`, `_kdf2`, `_kdf3`: WireGuard hash/KDF primitives.
+- `WireGuardInitiator`/`WireGuardResponder`: sans-IO IKpsk2 handshake core.
+- `encode_*`/`decode_*`: strict initiation, response and transport framing.
+
+Runtime: DaoMai/Tigr on Windows x64. Dependencies: `tigr_aead` and
+`tigr_x25519`. UDP sockets, MAC1/MAC2, cookies, replay windows and timers are
+caller-owned.
+
 ## Origin
 
 WireGuard/wireguard-go (MIT) and cloudflare/boringtun (BSD-3-Clause)

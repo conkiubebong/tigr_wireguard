@@ -6,6 +6,9 @@ Distribution `tigr_wireguard` exposes `import wireguard`.
 
 | Capability | Public API | Verified targets |
 | --- | --- | --- |
+| BLAKE2s and KDF | `blake2s`, `_kdf2`, `_kdf3` | windows-x64 |
+| Noise IKpsk2 core | `WireGuardInitiator`, `WireGuardResponder` | windows-x64 |
+| Wire packet framing | `encode_*`, `decode_*` | windows-x64 |
 
 ## Source ownership
 
