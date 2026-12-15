@@ -1,7 +1,7 @@
 {
   "name": "tigr_wireguard",
   "description": "WireGuard packet codec and Noise IKpsk2 handshake primitives.",
-  "summary": "Strict sans-IO WireGuard message framing for initiation, response and transport packets.",
+  "summary": "Strict WireGuard framing plus sans-IO Noise IKpsk2 handshake core with BLAKE2s, X25519 and ChaCha20-Poly1305.",
   "domain": "networking/security",
   "use_when": "Validate and assemble WireGuard wire messages around a caller-owned cryptographic session.",
   "keywords": [
