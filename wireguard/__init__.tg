@@ -1,1 +1,52 @@
-# wireguard: public re-exports for tigr_wireguard
+"""Sans-IO WireGuard message framing and strict length validation."""
+
+INITIATION = 1
+RESPONSE = 2
+COOKIE_REPLY = 3
+TRANSPORT = 4
+
+def _u32(v: int) -> list[int]:
+    return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255]
+
+def _read32(b: list[int], i: int) -> int:
+    return b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)
+
+def _put(out: list[int], data: list[int]) -> None:
+    for x in data: out.append(x & 255)
+
+def _check_key(key: list[int]) -> None:
+    if len(key) != 32: raise ValueError("wireguard: key must be 32 bytes")
+
+def _header(kind: int, sender: int) -> list[int]:
+    if kind < 1 or kind > 4: raise ValueError("wireguard: invalid message type")
+    out = [kind, 0, 0, 0]; _put(out, _u32(sender)); return out
+
+def encode_initiation(sender: int, ephemeral: list[int], static: list[int], timestamp: list[int], mac1: list[int], mac2: list[int]) -> list[int]:
+    _check_key(ephemeral); _check_key(static); _check_key(timestamp); _check_key(mac1); _check_key(mac2)
+    out = _header(INITIATION, sender); _put(out, ephemeral); _put(out, static); _put(out, timestamp); _put(out, mac1); _put(out, mac2)
+    return out
+
+def encode_response(sender: int, receiver: int, ephemeral: list[int], mac1: list[int], mac2: list[int]) -> list[int]:
+    _check_key(ephemeral); _check_key(mac1); _check_key(mac2)
+    out = _header(RESPONSE, sender); _put(out, _u32(receiver)); _put(out, ephemeral); _put(out, [0] * 16); _put(out, mac1); _put(out, mac2); return out
+
+def encode_transport(receiver: int, counter: int, ciphertext: list[int]) -> list[int]:
+    if counter < 0 or counter >= (1 << 64): raise ValueError("wireguard: counter out of range")
+    if len(ciphertext) < 16: raise ValueError("wireguard: ciphertext must include an authentication tag")
+    out = _header(TRANSPORT, receiver)
+    for i in range(8): out.append((counter >> (8 * i)) & 255)
+    _put(out, ciphertext); return out
+
+def decode_header(message: list[int]) -> dict[str, int]:
+    if len(message) < 8: raise ValueError("wireguard: message too short")
+    if message[1] != 0 or message[2] != 0 or message[3] != 0: raise ValueError("wireguard: reserved bits set")
+    kind = message[0]
+    if kind < 1 or kind > 4: raise ValueError("wireguard: invalid message type")
+    return {"type": kind, "sender": _read32(message, 4)}
+
+def decode_transport(message: list[int]) -> dict[str, object]:
+    h = decode_header(message)
+    if h["type"] != TRANSPORT or len(message) < 32: raise ValueError("wireguard: invalid transport packet")
+    counter = 0
+    for i in range(8): counter = counter | (message[8 + i] << (8 * i))
+    return {"receiver": h["sender"], "counter": counter, "ciphertext": message[16:len(message)]}

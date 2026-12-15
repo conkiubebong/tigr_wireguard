@@ -1,0 +1,7 @@
+Upstream references:
+
+- WireGuard/wireguard-go — MIT License — https://github.com/WireGuard/wireguard-go
+- cloudflare/boringtun — BSD-3-Clause — https://github.com/cloudflare/boringtun
+
+Only message-layout ideas and protocol constants were consulted; no upstream
+source files are copied into this module.

@@ -1,5 +1,9 @@
 # tigr_wireguard
 
+This release provides strict, sans-IO WireGuard message framing. It validates
+reserved header bits and lengths and leaves cryptographic state, key storage and
+UDP I/O to the caller. See [wireguard/docs/README.md](wireguard/docs/README.md).
+
 WireGuard packet codec and Noise IKpsk2 handshake primitives.
 
 ## Install

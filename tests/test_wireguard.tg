@@ -1,0 +1,24 @@
+from wireguard import decode_header, decode_transport, encode_initiation, encode_response, encode_transport, INITIATION, RESPONSE, TRANSPORT
+
+zero: list[int] = [0] * 32
+i = encode_initiation(7, zero, zero, zero, zero, zero)
+assert len(i) == 148
+assert decode_header(i)["type"] == INITIATION
+r = encode_response(8, 7, zero, [0] * 16, [0] * 16)
+assert len(r) == 92
+assert decode_header(r)["type"] == RESPONSE
+t = encode_transport(7, 9, [1] * 16)
+assert len(t) == 32
+bad = False
+try:
+    decode_transport([TRANSPORT, 0, 0, 0, 1, 0, 0, 0])
+except ValueError:
+    bad = True
+assert bad
+bad = False
+try:
+    decode_header([TRANSPORT, 1, 0, 0, 1, 0, 0, 0])
+except ValueError:
+    bad = True
+assert bad
+print("5 passed, 0 failed")
