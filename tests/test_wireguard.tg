@@ -9,6 +9,8 @@ assert len(r) == 92
 assert decode_header(r)["type"] == RESPONSE
 t = encode_transport(7, 9, [1] * 16)
 assert len(t) == 32
+frame = decode_transport(t)
+assert frame.receiver == 7 and frame.counter == 9 and len(frame.ciphertext) == 16
 bad = False
 try:
     decode_transport([TRANSPORT, 0, 0, 0, 1, 0, 0, 0])

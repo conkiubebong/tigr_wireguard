@@ -44,9 +44,16 @@ def decode_header(message: list[int]) -> dict[str, int]:
     if kind < 1 or kind > 4: raise ValueError("wireguard: invalid message type")
     return {"type": kind, "sender": _read32(message, 4)}
 
-def decode_transport(message: list[int]) -> dict[str, object]:
+class TransportFrame:
+    receiver: int
+    counter: int
+    ciphertext: list[int]
+    def __init__(self, receiver: int, counter: int, ciphertext: list[int]) -> None:
+        self.receiver = receiver; self.counter = counter; self.ciphertext = ciphertext
+
+def decode_transport(message: list[int]) -> TransportFrame:
     h = decode_header(message)
     if h["type"] != TRANSPORT or len(message) < 32: raise ValueError("wireguard: invalid transport packet")
     counter = 0
     for i in range(8): counter = counter | (message[8 + i] << (8 * i))
-    return {"receiver": h["sender"], "counter": counter, "ciphertext": message[16:len(message)]}
+    return TransportFrame(h["sender"], counter, message[16:len(message)])
